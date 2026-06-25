@@ -98,6 +98,22 @@
   details.method code{background:var(--bleu-pale2);padding:1px 6px;border-radius:5px}
   details.method b.flag{color:var(--ambre)}
   footer{max-width:1180px;margin:24px auto 0;padding:0 20px;font-size:12.5px;color:var(--gris)}
+  /* onglets */
+  .tabs{display:flex;gap:6px;margin:22px 0 18px;border-bottom:2px solid var(--gris-clair);flex-wrap:wrap}
+  .tabs button{border:0;background:none;font:inherit;font-size:15px;font-weight:700;color:var(--gris);padding:11px 16px;cursor:pointer;position:relative;top:2px;border-bottom:3px solid transparent}
+  .tabs button[aria-selected=true]{color:var(--bleu);border-bottom-color:var(--bleu)}
+  .hidden{display:none!important}
+  tbody tr.cur{background:var(--bleu-pale2)} tbody tr.cur td:first-child{font-weight:800;color:var(--bleu)}
+  /* ROI */
+  .roi-inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .roi-field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--gris)}
+  .roi-field input,.roi-field select{font-size:18px;font-weight:800;color:var(--bleu);border:1.5px solid var(--gris-clair);border-radius:8px;padding:8px 10px;font-variant-numeric:tabular-nums;font-family:inherit;text-transform:none}
+  .roi-field input:focus,.roi-field select:focus{outline:none;border-color:var(--bleu)}
+  .roi-split{display:flex;height:50px;border-radius:8px;overflow:hidden;border:1px solid var(--gris-clair)}
+  .roi-split .seg-a,.roi-split .seg-d{display:flex;flex-direction:column;justify-content:center;padding:0 14px;color:#fff;font-size:12px;min-width:0;line-height:1.3;white-space:nowrap;overflow:hidden}
+  .roi-split .seg-a{background:var(--vert)} .roi-split .seg-d{background:var(--ambre)}
+  .roi-split b{font-size:13.5px;font-variant-numeric:tabular-nums}
+  .roi-splitlab{display:flex;justify-content:space-between;font-size:11.5px;color:var(--gris);margin-top:6px}
   @media(max-width:880px){.controls-inner{grid-template-columns:1fr;gap:14px}.kpis{grid-template-columns:repeat(2,1fr)}.step .name{flex-basis:130px}.step .pctbig{flex-basis:100px}h1{font-size:23px}}
 </style>
 </head>
@@ -136,6 +152,12 @@
 </div>
 
 <div class="wrap">
+  <div class="tabs" role="tablist">
+    <button id="tabPen" role="tab" aria-selected="true">📉 Pénétration &amp; usage</button>
+    <button id="tabRoi" role="tab" aria-selected="false">💶 ROI / coût par BAL active</button>
+  </div>
+
+  <section id="viewPen">
   <div class="banner" id="banner">…</div>
 
   <div class="kpis">
@@ -185,9 +207,65 @@
       <p><b>Limites.</b> Historique reconstruit ; même rythme d'équipement appliqué à tous les segments ; usage inféré de proxies (flag + émission, agrégés par ligne, non par BAL). Cadrage en ordre de grandeur. Sources : observatoire.esante.gouv.fr ; data.gouv.fr ; DREES.</p>
     </div>
   </details>
+  </section>
+
+  <section id="viewRoi" class="hidden">
+    <div class="banner" id="bannerRoi">…</div>
+
+    <div class="panel">
+      <h2>Paramètres d'investissement</h2>
+      <div class="roi-inputs">
+        <label class="roi-field">Montant total investi (€)
+          <input type="number" id="roiTotal" min="0" step="1000000" value="50000000"></label>
+        <label class="roi-field">Coût par BAL du parc (€)
+          <input type="number" id="roiUnit" min="0" step="1" value="63"></label>
+        <label class="roi-field">Parc (BAL facturées)
+          <select id="roiParc">
+            <option value="797502">BAL PER observatoire — 797 502</option>
+            <option value="911627">Toutes BAL — 911 627</option>
+            <option value="456497">BAL PER publiées — 456 497</option>
+          </select></label>
+      </div>
+      <p class="hint" style="margin-top:12px">Montant et coût unitaire sont liés : <b>montant = coût unitaire × parc</b>. Les <b>BAL actives = parc × taux d'usage</b> (curseur en haut : <span id="roiUEcho">30</span> %). Valeurs illustratives — saisis tes chiffres réels.</p>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="lab">BAL actives à l'instant T</div>
+        <div class="big" id="roiActives">—</div><div class="small" id="roiActivesSub">parc × usage</div></div>
+      <div class="kpi hero"><div class="lab">Coût par BAL ACTIVE</div>
+        <div class="big" id="roiCostActive">—</div><div class="small" id="roiCostActiveSub">—</div></div>
+      <div class="kpi"><div class="lab">Coût par BAL du parc</div>
+        <div class="big" id="roiCostParc">—</div><div class="small">actives + dormantes</div></div>
+      <div class="kpi ratio"><div class="lab">Ratio BAL actives / €</div>
+        <div class="big" id="roiRatio">—</div><div class="small">pour 1 M€ investi</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Où part l'investissement</h2>
+      <p class="ptag">Le montant paie <b>tout le parc</b>, mais seule la part active porte de la valeur. À usage faible, l'essentiel du budget finance des boîtes dormantes.</p>
+      <div id="roiSplit"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Sensibilité — coût par BAL active selon le taux d'usage</h2>
+      <table>
+        <thead><tr><th>Taux d'usage</th><th>BAL actives</th><th class="penhead">Coût / BAL active</th><th>BAL dormantes payées</th><th>Coût des dormantes</th></tr></thead>
+        <tbody id="roiSensi"></tbody>
+      </table>
+    </div>
+
+    <details class="method" open>
+      <summary>Méthode ROI</summary>
+      <div class="body">
+        <p><b>Coût par BAL active = montant total ÷ BAL actives</b> = coût unitaire ÷ taux d'usage. À usage 30 %, chaque BAL réellement active coûte <b>≈ 3,3×</b> le coût moyen par BAL du parc — parce qu'on paie aussi les BAL dormantes (70 % du parc).</p>
+        <p><b>Ratio BAL actives / €</b> = nombre de BAL actives ÷ montant investi (exprimé pour 1 M€) : c'est le rendement direct de l'investissement. Plus l'usage monte, plus il s'améliore — et le montant total, lui, augmente avec la taille du parc (coût unitaire × parc).</p>
+        <p>Le <b>parc</b> = nombre de BAL facturées (observatoire avril 2026). <b>BAL actives = parc × taux d'usage</b> (curseur du haut). Chiffres d'investissement <b>illustratifs</b> — à remplacer par les montants réels.</p>
+      </div>
+    </details>
+  </section>
 </div>
 
-<footer>Fichier autonome — passé = données réelles, futur = projection. Pénétration = usage effectif des BAL (équipement × usage). Volet coût mis de côté.</footer>
+<footer>Fichier autonome — passé = données réelles, futur = projection. Pénétration = usage effectif des BAL (équipement × usage) · onglet ROI = coût par BAL réellement active.</footer>
 
 <script>
 "use strict";
@@ -218,12 +296,14 @@ const SEG=[
 ];
 
 /* ===== ÉTAT ===== */
-const st={usage:0.30, rythme:0.06, r1:false, s2:false, s3:false, showEquip:false};
+const st={usage:0.30, rythme:0.06, r1:false, s2:false, s3:false, showEquip:false,
+          view:"pen", roiTotal:50_000_000, roiParc:797_502};
 
 /* ===== FORMATS ===== */
 const nf=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0});
 const pct=(x,d=1)=>(x*100).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d})+" %";
 const dec=(x,d=1)=>x.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const eur=v=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(v);
 
 /* ===== MODÈLE ===== */
 const monthX=i=>2023+(8+i)/12;
@@ -359,12 +439,63 @@ function render(){
       <div class="pctbig"><b style="color:${lv.col}">${pct(stt.pen)}</b><span>1 pour ${dec(stt.ratio)}</span></div>
     </div>`;
   }).join("");
+
+  renderRoi();
+}
+
+/* ===== ROI ===== */
+function renderRoi(){
+  const parc=st.roiParc, u=st.usage, total=st.roiTotal, unit=total/parc;
+  const actives=parc*u, dormantes=parc*(1-u);
+  const costActive = actives>0 ? total/actives : 0;
+  const ratioPerM = total>0 ? actives/(total/1e6) : 0;
+  document.getElementById("roiUEcho").textContent=Math.round(u*100);
+  document.getElementById("roiActives").textContent=nf.format(Math.round(actives));
+  document.getElementById("roiActivesSub").textContent=`${nf.format(parc)} × ${pct(u,0)}`;
+  document.getElementById("roiCostActive").textContent= actives>0 ? eur(costActive)+" /BAL" : "—";
+  document.getElementById("roiCostActiveSub").textContent= u>0 ? `coût du parc ÷ ${pct(u,0)} → ×${dec(1/u)}` : "usage nul";
+  document.getElementById("roiCostParc").textContent=eur(unit)+" /BAL";
+  document.getElementById("roiRatio").textContent= total>0 ? nf.format(Math.round(ratioPerM))+" /M€" : "—";
+  // répartition active / dormante
+  const cA=total*u, cD=total*(1-u);
+  document.getElementById("roiSplit").innerHTML=`
+    <div class="roi-split">
+      <div class="seg-a" style="flex:${Math.max(u,0.001)}"><b>Actives · ${pct(u,0)}</b>${nf.format(Math.round(actives))} BAL · ${eur(cA)}</div>
+      <div class="seg-d" style="flex:${Math.max(1-u,0.001)}"><b>Dormantes · ${pct(1-u,0)}</b>${nf.format(Math.round(dormantes))} BAL · ${eur(cD)}</div>
+    </div>
+    <div class="roi-splitlab"><span>↑ portent la valeur</span><span>payées sans usage ↑</span></div>`;
+  // sensibilité
+  document.getElementById("roiSensi").innerHTML=[0.20,0.30,0.40,0.60,0.80,1.00].map(uu=>{
+    const a=parc*uu, ca=total/a, cur=Math.round(uu*100)===Math.round(u*100)?" class='cur'":"";
+    return `<tr${cur}><td>${pct(uu,0)}</td><td>${nf.format(Math.round(a))}</td><td class="pencol">${eur(ca)} /BAL</td><td>${nf.format(Math.round(parc*(1-uu)))}</td><td>${eur(total*(1-uu))}</td></tr>`;
+  }).join("");
+  // bannière ROI
+  document.getElementById("bannerRoi").innerHTML=`<span class="huge">${eur(total)} investis pour ${nf.format(Math.round(actives))} BAL réellement actives.</span>
+    Soit <b>${eur(costActive)} par BAL active</b>, contre ${eur(unit)} de coût affiché par BAL du parc. À ${pct(u,0)} d'usage,
+    <span class="em">${pct(1-u,0)} du budget (${eur(cD)}) finance des boîtes dormantes</span>. Monte l'usage pour améliorer le rendement.`;
+}
+
+function setView(v){
+  st.view=v;
+  document.getElementById("tabPen").setAttribute("aria-selected",v==="pen");
+  document.getElementById("tabRoi").setAttribute("aria-selected",v==="roi");
+  document.getElementById("viewPen").classList.toggle("hidden",v!=="pen");
+  document.getElementById("viewRoi").classList.toggle("hidden",v!=="roi");
 }
 
 /* ===== INTERACTIONS ===== */
 document.getElementById("usage").addEventListener("input",e=>{st.usage=+e.target.value/100;document.getElementById("usageOut").textContent=e.target.value+" %";render();});
 document.getElementById("rythme").addEventListener("input",e=>{st.rythme=+e.target.value/100;document.getElementById("rythmeOut").textContent=dec(+e.target.value)+" %";render();});
 ["r1","s2","s3","showEquip"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{st[id]=e.target.checked;render();}));
+
+// onglets + ROI
+document.getElementById("tabPen").addEventListener("click",()=>setView("pen"));
+document.getElementById("tabRoi").addEventListener("click",()=>setView("roi"));
+const roiTotalEl=document.getElementById("roiTotal"),roiUnitEl=document.getElementById("roiUnit"),roiParcEl=document.getElementById("roiParc");
+roiTotalEl.addEventListener("input",e=>{st.roiTotal=Math.max(0,+e.target.value||0);roiUnitEl.value=Math.round(st.roiTotal/st.roiParc);renderRoi();});
+roiUnitEl.addEventListener("input",e=>{const unit=Math.max(0,+e.target.value||0);st.roiTotal=Math.round(unit*st.roiParc);roiTotalEl.value=st.roiTotal;renderRoi();});
+roiParcEl.addEventListener("change",e=>{const unit=Math.round(st.roiTotal/st.roiParc);st.roiParc=+e.target.value;st.roiTotal=unit*st.roiParc;roiTotalEl.value=st.roiTotal;roiUnitEl.value=unit;renderRoi();});
+roiUnitEl.value=Math.round(st.roiTotal/st.roiParc);
 
 render();
 </script>
