@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MSSanté — pénétration réelle, des médecins au marché entier</title>
 <!--
-  Pénétration MSSanté = USAGE EFFECTIF des BAL (pas l'équipement).
+  Pénétration MSSanté = ÉMETTEURS MESURÉS / POTENTIEL (pas l'équipement, pas les connexions).
+  Mesure directe : extractions BICOEUR (data lake ANS, juillet 2026) — émission réelle par BAL
+  et par profession sur 28 jours de plein exercice (9 mars – 5 avril 2026), croisée avec le
+  statut de publication (liste rouge). Fourchettes : émetteurs via BAL publiée seule (borne
+  basse) / y compris liste rouge (borne haute).
   On part des MÉDECINS (profession la mieux équipée), puis on élargit : reste Sphère 1 → Sphère 2 → Sphère 3.
   À chaque ajout, le taux de pénétration s'effondre.
-  Fichier autonome (aucune dépendance, hors-ligne).
-  Données réelles : observatoire (32 mois) + extraction Annuaire data.gouv 11/06/2026.
-  Pénétration(périmètre) = Σ usagers effectifs / Σ potentiel ; usagers_s = personnes équipées_s × usage.
+  Le curseur est un MULTIPLICATEUR RELATIF appliqué au vecteur de taux d'usage mesurés (×1 = mesure).
+  Fichier autonome (aucune dépendance, hors-ligne). Source de vérité : data/mesures-bicoeur-2026.json (copie inline).
 -->
 <style>
   :root{
@@ -28,7 +31,7 @@
   .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;
     letter-spacing:.04em;text-transform:uppercase;color:var(--rouge);background:#ffe9e9;padding:5px 12px;border-radius:99px}
   h1{font-size:29px;line-height:1.12;margin:13px 0 6px;font-weight:800;letter-spacing:-.01em}
-  .sub{color:var(--gris);max-width:820px;margin:0;font-size:15.5px}
+  .sub{color:var(--gris);max-width:860px;margin:0;font-size:15.5px}
   .ref-badge{display:inline-block;margin-top:10px;font-size:12.5px;color:var(--gris);border:1px solid var(--gris-clair);border-radius:8px;padding:4px 10px;background:#fff}
 
   .controls{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:saturate(180%) blur(8px);
@@ -48,24 +51,36 @@
   .banner{background:linear-gradient(135deg,#11114a,#000091);color:#fff;border-radius:var(--radius);padding:20px 24px;margin:22px 0 20px;box-shadow:var(--ombre);font-size:16.5px;line-height:1.55}
   .banner .em{color:#ff9a9a;font-weight:800}.banner b{color:#fff}.banner .huge{font-size:21px;font-weight:800;display:block;margin-bottom:6px}
 
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
   .kpi{background:var(--carte);border:1px solid var(--gris-clair);border-radius:var(--radius);padding:15px 17px;box-shadow:var(--ombre)}
   .kpi .lab{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--gris);margin-bottom:7px;min-height:30px}
   .kpi .big{font-size:29px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .kpi .big.rng{font-size:20px;line-height:1.25;padding:4px 0 2px}
   .kpi .small{font-size:12.5px;color:var(--gris);margin-top:6px;font-variant-numeric:tabular-nums}
-  .kpi.hero .big{color:var(--rouge)} .kpi.ratio .big{color:var(--ambre)} .kpi.fut .big{color:var(--bleu)}
+  .kpi.hero .big{color:var(--rouge)} .kpi.ratio .big{color:var(--ambre)} .kpi.fut .big{color:var(--ambre)}
+  .badge-reserve{display:inline-block;font-size:10px;font-weight:700;color:var(--ambre);background:#fff3e6;border:1px solid #eec9a3;border-radius:99px;padding:1px 7px;margin-left:5px;vertical-align:middle;letter-spacing:.02em;text-transform:none}
+  .note{font-size:12.5px;color:var(--gris);margin:0 0 22px;line-height:1.45}
 
   .panel{background:var(--carte);border:1px solid var(--gris-clair);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--ombre);margin-bottom:20px}
   .panel h2{font-size:18px;margin:0 0 4px}.panel .ptag{font-size:13px;color:var(--gris);margin:0 0 14px}
+  .accroche{font-size:15.5px;font-weight:800;margin:0 0 12px;color:var(--encre)}
+  .funnel-legend{font-size:14px;font-weight:700;color:var(--bleu);margin:10px 0 0}
 
   .step{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:10px;margin-bottom:8px;border:2px solid transparent}
   .step.active{border-color:var(--bleu);background:var(--bleu-pale2)}
   .step .name{flex:0 0 230px;font-size:14px}
   .step .name b{display:block} .step .name span{font-size:12px;color:var(--gris);font-variant-numeric:tabular-nums}
   .step .barwrap{flex:1;background:#f0f0f5;border-radius:6px;height:30px;position:relative;overflow:hidden}
-  .step .bar{height:100%;border-radius:6px;transition:width .3s}
+  .step .bar{height:100%;border-radius:6px;transition:width .3s;position:absolute;top:0;left:0}
+  .step .bar.hi{opacity:.32}
   .step .pctbig{flex:0 0 150px;text-align:right;font-variant-numeric:tabular-nums}
-  .step .pctbig b{font-size:22px;font-weight:800} .step .pctbig span{font-size:12px;color:var(--gris);display:block}
+  .step .pctbig b{font-size:19px;font-weight:800} .step .pctbig span{font-size:12px;color:var(--gris);display:block}
+
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .duo .cell{border:1px solid var(--gris-clair);border-radius:10px;padding:14px 16px;background:var(--bleu-pale2)}
+  .duo .cell .t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--gris);margin-bottom:6px}
+  .duo .cell .bignum{font-size:27px;font-weight:800;color:var(--rouge);font-variant-numeric:tabular-nums}
+  .duo .cell p{font-size:13px;color:#333;margin:7px 0 0;line-height:1.45}
 
   table{width:100%;border-collapse:collapse;font-size:13.5px}
   th,td{padding:9px 9px;text-align:right;border-bottom:1px solid #f0f0f5;font-variant-numeric:tabular-nums}
@@ -73,9 +88,10 @@
   thead th{font-size:11.5px;text-transform:uppercase;letter-spacing:.02em;color:var(--gris);border-bottom:2px solid var(--gris-clair)}
   tr.tot td{font-weight:800;border-top:2px solid var(--gris-clair);background:var(--bleu-pale2)}
   tr.med td:first-child{font-weight:800;color:var(--med)}
+  td .dim{color:var(--gris);font-size:11.5px;font-weight:400}
   /* colonne pénétration mise en avant */
   th.penhead{background:#ffe9e9;color:var(--rouge);border-bottom-color:var(--rouge)}
-  td.pencol{background:#fff4f4;font-weight:800;color:var(--rouge);font-size:15.5px}
+  td.pencol{background:#fff4f4;font-weight:800;color:var(--rouge);font-size:14.5px}
   tr.tot td.pencol{background:#ffe0e0}
 
   .chart svg{width:100%;height:auto;display:block}
@@ -87,7 +103,8 @@
   .chart .mklab{font-size:12px;font-weight:700;text-anchor:middle}
   .chart .zone{fill:#000091;opacity:.022}
   .chart .dot{stroke:#fff;stroke-width:1.5}
-  .chart .dotlab{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+  .chart .dotlab{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  .chart .reserve{font-size:11px;font-weight:700;text-anchor:middle;fill:var(--ambre)}
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#444;margin:12px 0 2px}
   .legend i{display:inline-block;width:22px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:4px;margin-right:7px}
   .legend i.dash{border-top-style:dashed} .legend i.thin{border-top-width:2px;opacity:.4}
@@ -114,30 +131,32 @@
   .roi-split .seg-a{background:var(--vert)} .roi-split .seg-d{background:var(--ambre)}
   .roi-split b{font-size:13.5px;font-variant-numeric:tabular-nums}
   .roi-splitlab{display:flex;justify-content:space-between;font-size:11.5px;color:var(--gris);margin-top:6px}
-  @media(max-width:880px){.controls-inner{grid-template-columns:1fr;gap:14px}.kpis{grid-template-columns:repeat(2,1fr)}.step .name{flex-basis:130px}.step .pctbig{flex-basis:100px}h1{font-size:23px}}
+  @media(max-width:880px){.controls-inner{grid-template-columns:1fr;gap:14px}.kpis{grid-template-columns:repeat(2,1fr)}.duo{grid-template-columns:1fr}.step .name{flex-basis:130px}.step .pctbig{flex-basis:100px}h1{font-size:23px}}
 </style>
 </head>
 <body>
 
 <header class="top">
-  <span class="eyebrow">● MSSanté — DNS · le constat d'usage</span>
+  <span class="eyebrow">● MSSanté — DNS · le constat d'usage mesuré</span>
   <h1>Des médecins au marché entier : la pénétration réelle de MSSanté</h1>
-  <p class="sub"><b>Pénétration = usage effectif des BAL</b> (la part des professionnels qui s'en servent vraiment), pas l'équipement.
-    On part des <b>médecins</b> — la profession la mieux équipée — puis on élargit le marché. À chaque ajout, le taux s'effondre. Horizon : <b>2036</b>.</p>
-  <div class="ref-badge">Observatoire : 32 mois réels (sept. 2023 → avr. 2026) · Équipement : annuaire 11/06/2026 · MSSanté lancé il y a 12 ans (~2014)</div>
+  <p class="sub"><b>Pénétration = émetteurs mesurés / potentiel humain.</b> Mesure directe : messages réellement émis
+    (data lake ANS, mars 2026) — pas des connexions, pas des équipements. On part des <b>médecins</b> — la profession
+    la mieux équipée — puis on élargit le marché. À chaque ajout, le taux s'effondre. Horizon : <b>2036</b>.</p>
+  <div class="ref-badge">Usage : <b>BICOEUR</b> (data lake ANS, extractions 7 &amp; 15 juil. 2026) · fenêtre <b>9 mars – 5 avril 2026</b> (28 j hors vacances) · Annuaire : images 2025/2026 &amp; data.gouv 11/06/2026 · Passé : observatoire (32 mois) · MSSanté lancé il y a ~12 ans</div>
 </header>
 
 <div class="controls">
   <div class="controls-inner">
     <div class="ctrl">
-      <label class="k" for="usage">Taux d'usage réel <span class="val" id="usageOut">30 %</span></label>
-      <input type="range" id="usage" min="0" max="100" step="1" value="30">
-      <div class="hint">Part des BAL réellement utilisées. Défaut <b>30 %</b> = estimation corrigée (le flag 38 % est gonflé par la clause « créée &lt; 1 an »).</div>
+      <label class="k" for="mult">Et si l'usage changeait partout ? <span class="val" id="multOut">×1,0</span></label>
+      <input type="range" id="mult" min="0.5" max="3" step="0.1" value="1">
+      <div class="hint">Multiplicateur relatif appliqué au <b>taux d'usage mesuré de chaque profession</b> (BICOEUR, mars 2026).
+        <b>×1 = chiffres mesurés</b> · ×2 = « et si l'usage doublait partout ? »</div>
     </div>
     <div class="ctrl">
       <label class="k" for="rythme">Rythme d'équipement / an <span class="val" id="rythmeOut">6 %</span></label>
       <input type="range" id="rythme" min="0.5" max="15" step="0.5" value="6">
-      <div class="hint">Vitesse de déploiement du parc (observé ~6 %/an). N'agit qu'<b>à la marge</b> sur l'usage.</div>
+      <div class="hint">N'agit que sur la projection « usage constant » du graphe. Chez les médecins, l'équipement est déjà à <b>98 %</b> : il ne peut mathématiquement plus rien changer.</div>
     </div>
     <div class="ctrl">
       <label class="k">Élargir le périmètre (à partir des médecins)</label>
@@ -145,7 +164,7 @@
         <label class="toggle r1"><input type="checkbox" id="r1"> <span class="dot" style="background:var(--r1)"></span> + Reste Sphère 1 — pharma, dentistes, sages-femmes · <b>147 800</b></label>
         <label class="toggle s2"><input type="checkbox" id="s2"> <span class="dot" style="background:var(--s2)"></span> + Sphère 2 — autres PS · <b>1 415 000</b></label>
         <label class="toggle s3"><input type="checkbox" id="s3"> <span class="dot" style="background:var(--s3)"></span> + Sphère 3 — médico-social · <b>1 700 000</b></label>
-        <label class="toggle eq"><input type="checkbox" id="showEquip"> Afficher l'équipement (couverture)</label>
+        <label class="toggle eq"><input type="checkbox" id="showEquip"> Afficher les équipés visibles (annuaire publié)</label>
       </div>
     </div>
   </div>
@@ -161,37 +180,75 @@
   <div class="banner" id="banner">…</div>
 
   <div class="kpis">
-    <div class="kpi hero"><div class="lab">Pénétration — périmètre sélectionné</div>
+    <div class="kpi hero" title="Borne basse : émetteurs via une adresse publiée. Borne haute : y compris via une adresse en liste rouge. L'émission est un plancher : les usages en lecture seule ne sont pas comptés — aucune correction ne comble un écart d'un ordre de grandeur.">
+      <div class="lab">Pénétration — périmètre sélectionné</div>
       <div class="big" id="kPen">—</div><div class="small" id="kPenSub">—</div></div>
-    <div class="kpi ratio"><div class="lab">Ratio potentiel / usagers</div>
-      <div class="big" id="kRatio">—</div><div class="small" id="kRatioSub">—</div></div>
-    <div class="kpi"><div class="lab">Usagers effectifs</div>
-      <div class="big" id="kUsers">—</div><div class="small" id="kUsersSub">—</div></div>
-    <div class="kpi fut"><div class="lab">Pénétration en 2036</div>
-      <div class="big" id="k2036">—</div><div class="small" id="k2036Sub">au rythme actuel</div></div>
+    <div class="kpi" title="Borne basse : émetteurs via une adresse publiée. Borne haute : y compris via une adresse en liste rouge. L'émission est un plancher : les usages en lecture seule ne sont pas comptés — aucune correction ne comble un écart d'un ordre de grandeur.">
+      <div class="lab">Émetteurs mesurés (fourchette)</div>
+      <div class="big rng" id="kUsers">—</div><div class="small" id="kUsersSub">—</div></div>
+    <div class="kpi ratio"><div class="lab">Marché entier (3,5 M) — mesuré</div>
+      <div class="big" id="kMarche">—</div><div class="small" id="kMarcheSub">—</div></div>
+    <div class="kpi fut"><div class="lab">Tendance émetteurs médecins <span class="badge-reserve">sous réserve</span></div>
+      <div class="big" id="kTend">—</div><div class="small" id="kTendSub">—</div></div>
+  </div>
+  <p class="note"><b>Fourchette</b> = émetteurs via BAL publiée seule / y compris liste rouge ; l'émission est un <b>plancher</b> (les usages en lecture seule ne sont pas comptés).
+    Badge « sous réserve » : signal de flux 2025→2026, sous réserve du contrôle de complétude en cours.</p>
+
+  <div class="panel">
+    <h2>Pénétration du marché — mesure directe (médecins)</h2>
+    <p class="ptag">L'entonnoir praticien, mesuré sur 28 jours de plein exercice (9 mars – 5 avril 2026, data lake ANS).</p>
+    <div id="funnel"></div>
+    <p class="funnel-legend">L'équipement est terminé. La pénétration est désormais bornée par l'usage seul.</p>
+  </div>
+
+  <div class="panel">
+    <h2>La couche annuaire — ce que l'annuaire montre (et cache)</h2>
+    <div id="annuaire"></div>
   </div>
 
   <div class="panel">
     <h2>Sphère 1 — le cœur de cible (potentiel maximum ≈ 385 000 personnes)</h2>
-    <p class="ptag">Professions médicales et pharmacie. Pénétration = taux d'équipement × taux d'usage (curseur). La colonne <b style="color:var(--rouge)">pénétration</b> est le chiffre qui compte.</p>
+    <p class="ptag">Professions médicales et pharmacie. Pénétration = <b>émetteurs mesurés</b> (BICOEUR, 28 j) ÷ potentiel DREES.
+      « Équipés » = au moins une BAL, publiée ou non ; « visibles annuaire » = BAL publiée (l'ancienne colonne « équipés » de l'app ne comptait que celles-ci).
+      La colonne <b style="color:var(--rouge)">pénétration</b> est le chiffre qui compte.<span id="s1Note"></span></p>
     <table>
       <thead><tr>
-        <th>Profession</th><th>Potentiel (max)</th><th>Équipés (≥ 1 BAL)</th><th>Taux d'équipement</th>
-        <th>Taux d'usage</th><th>Usagers effectifs</th><th class="penhead">Taux de pénétration</th>
+        <th>Profession</th><th>Potentiel (DREES)</th><th>Équipés (≥ 1 BAL)</th><th>dont visibles annuaire</th>
+        <th>Taux d'usage BAL</th><th>Émetteurs (fourchette)</th>
+        <th class="penhead" title="Borne basse : émetteurs via une adresse publiée. Borne haute : y compris via une adresse en liste rouge. L'émission est un plancher : les usages en lecture seule ne sont pas comptés — aucune correction ne comble un écart d'un ordre de grandeur.">Pénétration (fourchette)</th>
       </tr></thead>
       <tbody id="s1Body"></tbody>
     </table>
   </div>
 
   <div class="panel">
+    <h2>L'usage n'est pas uniforme — taux mesurés hors sphère 1</h2>
+    <p class="ptag">L'ancien modèle appliquait un taux d'usage unique à toutes les professions : il <b>surestimait</b> les dentistes (réel 2,9 %),
+      les kinés (3,4 %) et les infirmiers (5,1 %), et <b>sous-estimait</b> les orthophonistes (25,2 %) et les sages-femmes (16,5 %).
+      Chaque profession porte désormais son taux mesuré (valeurs BICOEUR, ×1).</p>
+    <table>
+      <thead><tr>
+        <th>Profession</th><th>BAL</th><th>BAL actives (28 j)</th><th class="penhead">Taux d'usage BAL</th>
+        <th>Plafond (émission ou connexion)</th><th>Part liste rouge</th><th>Praticiens émetteurs</th>
+      </tr></thead>
+      <tbody id="autresBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
     <h2>L'effet d'élargissement : la pénétration s'effondre à chaque ajout</h2>
-    <p class="ptag">À usage constant (<span id="uEcho">30</span> %), plus on élargit le périmètre aux professions moins équipées, plus le taux de pénétration chute. On part des médecins (les mieux équipés).</p>
+    <p class="ptag">Aux taux d'usage mesurés (curseur ×<span id="uEcho">1,0</span>), plus on élargit le périmètre, plus la pénétration chute.
+      On part des médecins (les mieux équipés). Barre pleine = borne basse, barre claire = borne haute.</p>
     <div id="steps"></div>
   </div>
 
   <div class="panel">
-    <h2>Pénétration effective dans le temps — passé réel &amp; projection</h2>
-    <p class="ptag">À gauche du trait « aujourd'hui » : usage réellement observé. À droite : projection à l'usage du curseur. Le trait rouge marque <b>2036</b> (valeur affichée sur chaque courbe).</p>
+    <h2>La dynamique — passé mesuré &amp; deux futurs</h2>
+    <p class="accroche">« Le problème n'est plus de faire adopter la messagerie : c'est que ceux qui l'avaient adoptée la quittent. »</p>
+    <p class="ptag">À gauche du trait « aujourd'hui » : forme de la série observatoire, recalée sur l'émission mesurée (mars 2026).
+      À droite, deux projections : <b>usage constant</b> (hypothèse optimiste — l'équipement se complète, les nouveaux émettent comme les anciens)
+      et <b>tendanciel à flux constants</b> (le pic est derrière nous : médecins −21,5 % net d'émetteurs en un an, 5 sortants pour 3 entrants,
+      régime permanent ≈ 42 700 BAL émettrices → pénétration ≤ 18 %). Le trait rouge marque <b>2036</b>.</p>
     <div class="chart" id="chart"></div>
     <div class="legend" id="legend"></div>
   </div>
@@ -199,12 +256,31 @@
   <details class="method" open>
     <summary>Méthode, hypothèses &amp; sources</summary>
     <div class="body">
-      <p><b>Pénétration = équipement × usage.</b> Pénétration d'un périmètre = (Σ usagers effectifs) ÷ (Σ potentiel), avec usagers_s = personnes équipées_s × usage. <code>Passé</code> : équipement reconstruit depuis la croissance réelle du parc (observatoire), calé sur la mesure annuaire d'avril 2026 ; usage = taux de BAL active réel mensuel. <code>Futur</code> : équipement composé au rythme choisi (plafonné 100 %), usage = curseur.</p>
-      <p><b class="flag">Usage 30 % par défaut — et c'est encore optimiste.</b> Le flag observatoire (« connexion &lt; 2 mois <b>OU</b> créée &lt; 1 an ») affiche 38 %, mais la clause « créée &lt; 1 an » compte ~43 000–80 000 BAL récentes comme actives <b>sans preuve d'usage</b> (14–26 % des actives) : net de ce biais, l'usage connecté réel ≈ 28–33 %. <b>On ne corrige pas non plus les BAL en doublon ou triplon</b> — une même personne disposant de 2 ou 3 boîtes, comptées plusieurs fois — qui gonflent encore le décompte : la pénétration réelle <i>par personne</i> est donc encore plus basse. Enfin, une <i>connexion</i> n'est pas un <i>envoi</i> : l'usage émetteur (le vrai signal) est plus faible encore.</p>
-      <p><b>Le plafond.</b> Quand l'équipement tend vers 100 %, la pénétration tend vers le taux d'usage. Déployer plus de BAL ne fait pas monter l'usage — seule une action sur l'usage le fait.</p>
-      <p><b>Dénominateurs (potentiel).</b> Médecins 237 200 · pharmaciens 74 600 · chirurgiens-dentistes 47 600 · sages-femmes 25 800 → Sphère 1 ≈ 385 000. Sphère 2 : 1 415 000 (infirmiers, kinés, autres auxiliaires médicaux, ex-ADELI). Sphère 3 : 1 700 000 (travailleurs sociaux + aides-soignants, cible RPPS+). Total marché ≈ 3 500 000. Sources : DREES (1ᵉʳ janv. 2025), Annuaire Santé (ANS).</p>
-      <p><b>Équipement mesuré</b> (extraction Annuaire data.gouv 11/06/2026) : médecins 82,4 % · pharmaciens 29,4 % · dentistes 26,2 % · sages-femmes 63,8 % · Sphère 1 globale 64,0 % · S2 8,6 % · S3 0,3 %. <b>Parc observatoire</b> : 633 707 (2023) → 797 502 (avr. 2026), +43 000/an récent. <b>Usage observé</b> : pic ~42 % fin 2024, 38,0 % en avril 2026 (en repli) ; émission ~8–10 messages/BAL/mois (plat).</p>
-      <p><b>Limites.</b> Historique reconstruit ; même rythme d'équipement appliqué à tous les segments ; usage inféré de proxies (flag + émission, agrégés par ligne, non par BAL). Cadrage en ordre de grandeur. Sources : observatoire.esante.gouv.fr ; data.gouv.fr ; DREES.</p>
+      <p><b>Source.</b> Extractions <b>BICOEUR</b> (data lake ANS), 7 et 15 juillet 2026 : fichiers opérateurs <i>Échanges</i> + <i>Connexions</i>,
+        croisés avec les images annuaire 2025/2026 (statut de publication). Fenêtre d'usage : <b>9 mars – 5 avril 2026</b>, 28 jours calibrés hors vacances scolaires.
+        Constantes embarquées dans <code>data/mesures-bicoeur-2026.json</code> (copie inline, fichier autonome).</p>
+      <p><b>Définitions.</b> Usage = <b>≥ 1 message émis</b> sur la fenêtre — un <b>plancher</b>, non automatisable par les logiciels métier (LPS).
+        La <i>connexion</i> est un <b>plafond</b> pollué par le polling logiciel : 18,6 % du parc « connecté » à 7 jours en pleines vacances ;
+        plafond « signal de vie » (émission OU connexion) sur la fenêtre : 30,1 % du parc. Les usages en lecture seule ne sont pas comptés.</p>
+      <p><b>Fourchettes praticiens.</b> Borne basse : émetteurs identifiés via une <b>BAL publiée</b> seule ; borne haute : <b>y compris liste rouge</b>.
+        Pénétration = émetteurs ÷ potentiel <b>DREES</b> (dénominateurs inchangés : médecins 237 200 · pharmaciens 74 600 · chirurgiens-dentistes 47 600 ·
+        sages-femmes 25 800 → Sphère 1 ≈ 385 000 ; Sphères 1+2 : 1 800 000 ; marché entier ≈ 3 500 000). Sphère 3 : émetteurs non isolés dans l'agrégat (≈ 0 mesuré).</p>
+      <p><b>Correction assumée.</b> Sur les médecins, l'ancien modèle <b>sous-estimait</b> l'usage (27 353 usagers modélisés contre 40 551–49 581 émetteurs mesurés).
+        On corrige à la hausse et on le dit : <b>même en corrigeant à la hausse, 4 médecins sur 5 n'émettent pas</b>.</p>
+      <p><b>Curseur.</b> Chaque profession porte son taux d'usage mesuré ; le curseur est un <b>multiplicateur relatif</b> (×0,5 à ×3)
+        appliqué au vecteur mesuré — <b>×1 reproduit exactement la mesure</b>.</p>
+      <p><b>Projections.</b> « Usage constant » : les émetteurs suivent la complétion de l'équipement au rythme choisi (hypothèse optimiste).
+        « Tendanciel à flux constants » : entrants/sortants 2025→2026 prolongés (semaines ISO 11–14) — médecins : <b>−21,5 % net</b> d'émetteurs en un an,
+        <b>5 sortants pour 3 entrants</b> (ratio 1,68), régime permanent ≈ <b>42 700 BAL émettrices</b>, pénétration ≤ 18 % — sous le niveau actuel.
+        Le taux de sortie brut (jusqu'à 52,8 %) est un <b>majorant</b>, pas un churn : on retient le net et le ratio.
+        Passé : forme de la série observatoire (32 mois), recalée sur l'émission mesurée de mars 2026.</p>
+      <p><b class="flag">Réserve sur les flux.</b> Le signal 2025→2026 est publié <b>sous réserve du contrôle de complétude des remontées 2026</b> (en cours).
+        L'artefact « migration d'adresse » est écarté par la donnée : <b>96 % des sortants conservent leur boîte</b>.
+        Restent à tester la bascule ORG/APP et un éventuel trou d'ingestion — tests commandés.</p>
+      <p><b>Liste rouge.</b> La non-publication est un droit, pas une fraude. C'est son <b>échelle</b> (38,1 % du parc) et sa <b>distribution</b>
+        (66 % chez les kinés, 62 % chez les dentistes) qui signent des paramétrages par défaut d'opérateurs, pas des choix individuels.</p>
+      <p><b>Limites.</b> Historique reconstruit en forme (l'émission n'était pas mesurée avant 2026) ; émetteurs hors sphère 1 non ventilés par profession
+        dans les périmètres élargis ; cadrage en ordre de grandeur. Sources : BICOEUR (ANS) ; observatoire.esante.gouv.fr ; data.gouv.fr (annuaire) ; DREES (1ᵉʳ janv. 2025).</p>
     </div>
   </details>
   </section>
@@ -226,7 +302,9 @@
             <option value="456497">BAL PER publiées — 456 497</option>
           </select></label>
       </div>
-      <p class="hint" style="margin-top:12px">Montant et coût unitaire sont liés : <b>montant = coût unitaire × parc</b>. Les <b>BAL actives = parc × taux d'usage</b> (curseur en haut : <span id="roiUEcho">30</span> %). Valeurs illustratives — saisis tes chiffres réels.</p>
+      <p class="hint" style="margin-top:12px">Montant et coût unitaire sont liés : <b>montant = coût unitaire × parc</b>.
+        Les <b>BAL actives = parc × taux d'usage mesuré</b> (11,2 % du parc, BICOEUR mars 2026 × curseur = <span id="roiUEcho">11,2 %</span>).
+        Valeurs illustratives — saisis tes chiffres réels. <b>Note :</b> onglet à recaler sur les fourchettes de BAL actives mesurées (dénominateurs de coût encore instables).</p>
     </div>
 
     <div class="kpis">
@@ -257,21 +335,83 @@
     <details class="method" open>
       <summary>Méthode ROI</summary>
       <div class="body">
-        <p><b>Coût par BAL active = montant total ÷ BAL actives</b> = coût unitaire ÷ taux d'usage. À usage 30 %, chaque BAL réellement active coûte <b>≈ 3,3×</b> le coût moyen par BAL du parc — parce qu'on paie aussi les BAL dormantes (70 % du parc).</p>
-        <p><b>Ratio BAL actives / €</b> = nombre de BAL actives ÷ montant investi (exprimé pour 1 M€) : c'est le rendement direct de l'investissement. Plus l'usage monte, plus il s'améliore — et le montant total, lui, augmente avec la taille du parc (coût unitaire × parc).</p>
-        <p>Le <b>parc</b> = nombre de BAL facturées (observatoire avril 2026). <b>BAL actives = parc × taux d'usage</b> (curseur du haut). Chiffres d'investissement <b>illustratifs</b> — à remplacer par les montants réels.</p>
+        <p><b>Coût par BAL active = montant total ÷ BAL actives</b> = coût unitaire ÷ taux d'usage. Le taux d'usage par défaut est désormais
+          le <b>taux mesuré de BAL actives</b> (11,2 % du parc PER, ≥ 1 message émis sur 28 jours — BICOEUR mars 2026), modulé par le curseur.</p>
+        <p><b>Ratio BAL actives / €</b> = nombre de BAL actives ÷ montant investi (exprimé pour 1 M€) : c'est le rendement direct de l'investissement.</p>
+        <p>Le <b>parc</b> = nombre de BAL facturées (observatoire avril 2026). Chiffres d'investissement <b>illustratifs</b> — à remplacer par les montants réels.
+          <b class="flag">À recaler sur les fourchettes de BAL actives mesurées</b> (les dénominateurs de coût restent instables) — prochaine itération.</p>
       </div>
     </details>
   </section>
 </div>
 
-<footer>Fichier autonome — passé = données réelles, futur = projection. Pénétration = usage effectif des BAL (équipement × usage) · onglet ROI = coût par BAL réellement active.</footer>
+<footer>Fichier autonome — passé = forme observatoire recalée sur la mesure, futur = projections. Pénétration = émetteurs mesurés ÷ potentiel (BICOEUR, data lake ANS, mars 2026) · onglet ROI = coût par BAL réellement active.</footer>
 
 <script>
 "use strict";
 
-/* ===== DONNÉES RÉELLES ===== */
-const MARCHE=3_500_000;
+/* ===== MESURES BICOEUR — data lake ANS, juillet 2026 =====
+   Source de vérité : data/mesures-bicoeur-2026.json (copie inline pour rester autonome). */
+const BICOEUR={
+  meta:{
+    source:"Extractions BICOEUR (data lake ANS), 7 et 15 juillet 2026",
+    fenetre_usage:"2026-03-09 au 2026-04-05 (28 jours, hors vacances scolaires)",
+    definition_usage:"≥ 1 message émis sur la fenêtre (signal plancher, non automatisable par les LPS)",
+    definition_plafond:"émission OU connexion depuis le 09/03 (inclut le polling logiciel)",
+    fenetre_flux:"semaines ISO 11–14 de 2025 vs 2026",
+    flux_statut:"SOUS RÉSERVE — contrôle de complétude des remontées 2026 en cours ; artefact migration d'adresse écarté ; artefacts bascule ORG/APP et trou d'ingestion en cours de test"
+  },
+  parc_global:{
+    bal_per_total:790027, bal_actives_28j:88249, taux_bal_actives:0.112,
+    plafond_signal_de_vie_fenetre:0.301,
+    bal_publiees:488995, bal_liste_rouge:301032, part_liste_rouge:0.381,
+    bal_publiees_sans_signe_de_vie:251063, part_publiees_sans_vie:0.513,
+    bal_sans_signe_de_vie_1an:439270, part_parc_sans_vie_1an:0.556,
+    praticiens_total_equipes:613055,
+    praticiens_sans_bal_publiee:207643,
+    praticiens_emetteurs_min:69915, praticiens_emetteurs_max:80785
+  },
+  professions:{
+    medecins:{potentiel_drees:237200, equipes_toute_bal:233293, equipes_publie:199757,
+      bal_total:380336, bal_actives:56537, taux_usage_bal:0.149,
+      taux_usage_bal_plafond:0.342, part_liste_rouge:0.284, sans_bal_publiee:33536,
+      emetteurs_min:40551, emetteurs_max:49581, penetration_min:0.171, penetration_max:0.209},
+    pharmaciens:{potentiel_drees:74600, equipes_toute_bal:37592,
+      bal_total:42697, bal_actives:4048, taux_usage_bal:0.095,
+      taux_usage_bal_plafond:0.330, part_liste_rouge:0.362,
+      emetteurs_min:3745, emetteurs_max:4017, penetration_min:0.050, penetration_max:0.054},
+    chirurgiens_dentistes:{potentiel_drees:47600, equipes_toute_bal:31344,
+      bal_total:34734, bal_actives:1010, taux_usage_bal:0.029,
+      taux_usage_bal_plafond:0.230, part_liste_rouge:0.617,
+      emetteurs_min:878, emetteurs_max:985, penetration_min:0.018, penetration_max:0.021},
+    sages_femmes:{potentiel_drees:25800, equipes_toute_bal:17980,
+      bal_total:21616, bal_actives:3570, taux_usage_bal:0.165,
+      taux_usage_bal_plafond:0.461, part_liste_rouge:0.132,
+      emetteurs_min:3334, emetteurs_max:3443, penetration_min:0.129, penetration_max:0.133},
+    infirmiers:{bal_total:149869, bal_actives:7670, taux_usage_bal:0.051, taux_usage_bal_plafond:0.205, part_liste_rouge:0.516, emetteurs_min:7032, emetteurs_max:7599},
+    kinesitherapeutes:{bal_total:70096, bal_actives:2405, taux_usage_bal:0.034, taux_usage_bal_plafond:0.209, part_liste_rouge:0.662, emetteurs_min:2232, emetteurs_max:2390},
+    orthophonistes:{bal_total:28090, bal_actives:7087, taux_usage_bal:0.252, taux_usage_bal_plafond:0.457, part_liste_rouge:0.376, emetteurs_min:6738, emetteurs_max:7018},
+    orthoptistes:{bal_total:3791, bal_actives:1095, taux_usage_bal:0.289, emetteurs_min:998, emetteurs_max:1066}
+  },
+  spheres:{
+    sphere1:{potentiel:385000, emetteurs_min:48508, emetteurs_max:58026, penetration_min:0.126, penetration_max:0.151},
+    sphere1_plus_2:{potentiel:1800000, penetration_min:0.039, penetration_max:0.045, lecture:"1 professionnel de santé sur 22 à 26"},
+    marche_entier:{potentiel:3500000, emetteurs_min:69915, emetteurs_max:80785, penetration_min:0.020, penetration_max:0.023, lecture:"1 usager pour 43 à 50 professionnels cibles"}
+  },
+  flux_medecins_2025_2026:{
+    emetteurs_2025:71999, retenus:33949, silencieux:35287, supprimes:2763,
+    emetteurs_2026:56537, entrants:22588, sortants:38050,
+    net_pct:-0.215, ratio_sortants_entrants:1.68,
+    lecture_ratio:"cinq médecins cessent d'émettre pour trois qui s'y mettent",
+    regime_permanent_bal:42700, penetration_tendancielle_max:0.18
+  },
+  flux_global_2025_2026:{emetteurs_per_2025:99615, emetteurs_2026:88249, net_pct:-0.114, regime_permanent:78000}
+};
+
+const B=BICOEUR, PR=B.professions, SP=B.spheres, PG=B.parc_global,
+      FM=B.flux_medecins_2025_2026, FG=B.flux_global_2025_2026;
+
+/* ===== SÉRIE OBSERVATOIRE (32 mois) — donne la FORME du passé, recalée sur l'émission mesurée ===== */
 const TS={
   PT:[633707,637252,636408,649750,655146,673512,678180,682813,689041,692847,700672,703943,708094,713121,717126,725458,743164,744324,753000,754130,758577,762563,768254,774377,776635,784064,788229,791812,799738,785576,790026,797502],
   PA:[0,0,244225,249714,255537,278343,272981,276351,280127,274091,283388,282613,296869,302145,293302,269001,311998,299422,273583,273959,279352,280210,280461,270153,276602,285644,283466,290213,292157,288153,292503,303278]
@@ -279,24 +419,39 @@ const TS={
 const PT_NOW=TS.PT[TS.PT.length-1], PA_NOW=TS.PA[TS.PA.length-1];
 const X0=2023+8/12, TODAY_X=2023+(8+TS.PT.length-1)/12, X1=2041, Y2036=2036;
 
-// détail Sphère 1 (table)
-const S1_PROF=[
-  {nom:"Médecins",effectif:237200,equip:195382,med:true},
-  {nom:"Pharmaciens",effectif:74600,equip:21947},
-  {nom:"Chirurgiens-dentistes",effectif:47600,equip:12477},
-  {nom:"Sages-femmes",effectif:25800,equip:16458},
+/* Équipés visibles (annuaire publié). Médecins : image annuaire BICOEUR 2026 ; autres : extraction data.gouv 11/06/2026. */
+const VIS={medecins:PR.medecins.equipes_publie, pharmaciens:21947, chirurgiens_dentistes:12477, sages_femmes:16458};
+
+/* Émetteurs des périmètres emboîtés, par différence des mesures.
+   Sphère 3 : émetteurs non isolés dans l'agrégat (≈ 0 mesuré — le total marché coïncide avec sphères 1+2). */
+const R1E={min:SP.sphere1.emetteurs_min-PR.medecins.emetteurs_min, max:SP.sphere1.emetteurs_max-PR.medecins.emetteurs_max};
+const S2E={min:SP.marche_entier.emetteurs_min-SP.sphere1.emetteurs_min, max:SP.marche_entier.emetteurs_max-SP.sphere1.emetteurs_max};
+
+const SEG=[
+  {id:"med",base:true,court:"Médecins",denom:PR.medecins.potentiel_drees,
+   emin:PR.medecins.emetteurs_min,emax:PR.medecins.emetteurs_max,
+   equip:PR.medecins.equipes_toute_bal,visibles:VIS.medecins,hex:"#000091"},
+  {id:"r1",court:"Reste Sphère 1",denom:SP.sphere1.potentiel-PR.medecins.potentiel_drees,
+   emin:R1E.min,emax:R1E.max,
+   equip:PR.pharmaciens.equipes_toute_bal+PR.chirurgiens_dentistes.equipes_toute_bal+PR.sages_femmes.equipes_toute_bal,
+   visibles:VIS.pharmaciens+VIS.chirurgiens_dentistes+VIS.sages_femmes,hex:"#5b8def"},
+  {id:"s2",court:"Sphère 2",denom:1415000,emin:S2E.min,emax:S2E.max,equip:null,visibles:121032,hex:"#8a2be2"},
+  {id:"s3",court:"Sphère 3",denom:1700000,emin:0,emax:0,equip:null,visibles:5859,hex:"#e1000f"},
 ];
 
-// segments empilables : médecins (base) puis reste S1, S2, S3
-const SEG=[
-  {id:"med",base:true,nom:"Médecins",court:"Médecins",personnes:195382,denom:237200,hex:"#000091"},
-  {id:"r1",nom:"Reste Sphère 1 (pharma, dentistes, sages-femmes)",court:"Reste Sphère 1",personnes:50882,denom:147800,hex:"#5b8def"},
-  {id:"s2",nom:"Sphère 2 — autres PS",court:"Sphère 2",personnes:121032,denom:1415000,hex:"#8a2be2"},
-  {id:"s3",nom:"Sphère 3 — médico-social",court:"Sphère 3",personnes:5859,denom:1700000,hex:"#e1000f"},
-];
+const S1_KEYS=[["Médecins","medecins",true],["Pharmaciens","pharmaciens",false],
+  ["Chirurgiens-dentistes","chirurgiens_dentistes",false],["Sages-femmes","sages_femmes",false]];
+const AUTRES=[["Infirmiers","infirmiers"],["Masseurs-kinésithérapeutes","kinesitherapeutes"],
+  ["Orthophonistes","orthophonistes"],["Orthoptistes","orthoptistes"]];
+
+/* Flux 2025→2026 → décroissance géométrique vers le régime permanent (E(t)=A+(E0−A)·k^t) */
+const fluxMed={a:FM.regime_permanent_bal/FM.emetteurs_2026,
+  k:(FM.emetteurs_2026-FM.regime_permanent_bal)/(FM.emetteurs_2025-FM.regime_permanent_bal)};
+const fluxGlob={a:FG.regime_permanent/FG.emetteurs_2026,
+  k:(FG.emetteurs_2026-FG.regime_permanent)/(FG.emetteurs_per_2025-FG.regime_permanent)};
 
 /* ===== ÉTAT ===== */
-const st={usage:0.30, rythme:0.06, r1:false, s2:false, s3:false, showEquip:false,
+const st={mult:1, rythme:0.06, r1:false, s2:false, s3:false, showEquip:false,
           view:"pen", roiTotal:50_000_000, roiParc:797_502};
 
 /* ===== FORMATS ===== */
@@ -304,18 +459,17 @@ const nf=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0});
 const pct=(x,d=1)=>(x*100).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d})+" %";
 const dec=(x,d=1)=>x.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const eur=v=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(v);
+const rng=(a,b,d=1)=>(a*100).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d})+"–"+pct(b,d);
+const rngN=(a,b)=>nf.format(Math.round(a))+" à "+nf.format(Math.round(b));
 
 /* ===== MODÈLE ===== */
 const monthX=i=>2023+(8+i)/12;
-const equipFut=(eq0,k)=>Math.min(1,eq0*Math.pow(1+st.rythme,k));
-const penPast=(eq0,i)=> TS.PA[i]>0 ? eq0*(TS.PA[i]/TS.PT[i]) : null;
-const equipPast=(eq0,i)=> eq0*(TS.PT[i]/PT_NOW);
-
 function selectedSegs(){ return SEG.filter(s=>s.base||st[s.id]); }
-function statsFor(segs,k){
-  let users=0,pot=0;
-  segs.forEach(s=>{const eq=equipFut(s.personnes/s.denom,k); users+=s.denom*eq*st.usage; pot+=s.denom;});
-  return {users,pot,pen:pot?users/pot:0,ratio:users?pot/users:Infinity};
+function statsNow(segs){
+  let pot=0,umin=0,umax=0;
+  segs.forEach(s=>{pot+=s.denom; umin+=Math.min(s.denom,s.emin*st.mult); umax+=Math.min(s.denom,s.emax*st.mult);});
+  return {pot,umin,umax,pmin:umin/pot,pmax:umax/pot,
+          rmin:umax?pot/umax:Infinity, rmax:umin?pot/umin:Infinity};
 }
 
 /* ===== GRAPHE ===== */
@@ -324,14 +478,50 @@ function interpY(pts,xq){
     if(y1==null||y2==null)continue; if(xq>=x1&&xq<=x2) return y1+(y2-y1)*(xq-x1)/(x2-x1);}
   return null;
 }
-function lineChart(el, series, equipSeries){
-  const W=860,H=380,m={l:42,r:62,t:22,b:34}, iw=W-m.l-m.r, ih=H-m.t-m.b;
-  const sx=x=>m.l+(x-X0)/(X1-X0)*iw, sy=y=>m.t+(1-y)*ih;
+function drawChart(){
+  const el=document.getElementById("chart");
+  const sel=selectedSegs(), pot=sel.reduce((a,s)=>a+s.denom,0), mult=st.mult;
+  const fx = sel.length===1 ? fluxMed : fluxGlob;
+  // passé : forme observatoire recalée sur l'émission mesurée (indépendant du curseur)
+  const em1=sel.reduce((a,s)=>a+s.emin,0), ex1=sel.reduce((a,s)=>a+s.emax,0);
+  const mid1=(em1+ex1)/2/pot, ratioObs=PA_NOW/PT_NOW;
+  const past=TS.PT.map((_,i)=>[monthX(i), TS.PA[i]>0? mid1*(TS.PA[i]/TS.PT[i])/ratioObs : null]);
+  // futurs
+  const Hk=Math.ceil(X1-TODAY_X);
+  const cMin=[],cMax=[],cMid=[],tMin=[],tMax=[],tMid=[];
+  for(let k=0;k<=Hk;k++){
+    const x=TODAY_X+k;
+    let umin=0,umax=0,bmin=0,bmax=0;
+    sel.forEach(s=>{
+      const cov=(s.equip??s.visibles)/s.denom;
+      const g=Math.min(1,cov*Math.pow(1+st.rythme,k))/cov;
+      umin+=Math.min(s.denom,s.emin*mult*g); umax+=Math.min(s.denom,s.emax*mult*g);
+      bmin+=Math.min(s.denom,s.emin*mult);  bmax+=Math.min(s.denom,s.emax*mult);
+    });
+    const D=fx.a+(1-fx.a)*Math.pow(fx.k,k);
+    cMin.push([x,umin/pot]); cMax.push([x,umax/pot]); cMid.push([x,(umin+umax)/2/pot]);
+    tMin.push([x,bmin*D/pot]); tMax.push([x,bmax*D/pot]); tMid.push([x,(bmin+bmax)*D/2/pot]);
+  }
+  // équipés visibles (option)
+  let eqPast=null,eqFut=null;
+  if(st.showEquip){
+    const vis=sel.reduce((a,s)=>a+s.visibles,0);
+    eqPast=TS.PT.map((_,i)=>[monthX(i), vis*(TS.PT[i]/PT_NOW)/pot]);
+    eqFut=[]; for(let k=0;k<=Hk;k++){let v=0;sel.forEach(s=>v+=Math.min(s.denom,s.visibles*Math.pow(1+st.rythme,k)));eqFut.push([TODAY_X+k,v/pot]);}
+  }
+
+  const W=860,H=380,m={l:46,r:78,t:24,b:34}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  let maxV=0.0001;
+  [past,cMax,tMax].forEach(a=>a.forEach(p=>{if(p[1]!=null&&p[1]>maxV)maxV=p[1];}));
+  if(eqPast)[eqPast,eqFut].forEach(a=>a.forEach(p=>{if(p[1]>maxV)maxV=p[1];}));
+  const ymax=Math.min(1,Math.max(0.30,Math.ceil(maxV*1.25*20)/20));
+  const stepY=ymax<=0.45?0.05:0.10;
+  const sx=x=>m.l+(x-X0)/(X1-X0)*iw, sy=y=>m.t+(1-y/ymax)*ih;
   let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img">`;
   const tx=sx(TODAY_X);
   s+=`<rect class="zone" x="${tx}" y="${m.t}" width="${W-m.r-tx}" height="${ih}"/>`;
-  for(let g=0;g<=100;g+=20){const yy=sy(g/100);
-    s+=`<line class="grid" x1="${m.l}" y1="${yy}" x2="${W-m.r}" y2="${yy}"/><text class="ytick" x="${m.l-7}" y="${yy+4}">${g}%</text>`;}
+  for(let g=0;g<=ymax+1e-9;g+=stepY){const yy=sy(g);
+    s+=`<line class="grid" x1="${m.l}" y1="${yy}" x2="${W-m.r}" y2="${yy}"/><text class="ytick" x="${m.l-7}" y="${yy+4}">${Math.round(g*100)}%</text>`;}
   for(let yr=Math.ceil(X0/5)*5; yr<=X1; yr+=5){const xx=sx(yr);
     s+=`<line class="grid" x1="${xx}" y1="${m.t}" x2="${xx}" y2="${m.t+ih}"/><text class="xtick" x="${xx}" y="${H-12}">${yr}</text>`;}
   s+=`<line class="today" x1="${tx}" y1="${m.t}" x2="${tx}" y2="${m.t+ih}"/><text class="mklab" x="${tx}" y="${m.t-6}" fill="#777">aujourd'hui</text>`;
@@ -341,102 +531,167 @@ function lineChart(el, series, equipSeries){
     const groups=[];let cur=[]; pts.forEach(p=>{if(p[1]==null){if(cur.length){groups.push(cur);cur=[]}}else cur.push(p)}); if(cur.length)groups.push(cur);
     return groups.map(g=>`<path d="${g.map((p,i)=>(i?'L':'M')+sx(p[0]).toFixed(1)+' '+sy(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round" stroke-linecap="round" opacity="${op||1}"/>`).join('');
   };
-  if(equipSeries) equipSeries.forEach(se=>{ s+=seg(se.past,se.color,1.6,false,.4); s+=seg(se.future,se.color,1.6,true,.4); });
-  series.forEach(se=>{ s+=seg(se.past,se.color,3,false); s+=seg(se.future,se.color,3,true); });
-  const labs=series.map(se=>{const y=interpY(se.future,Y2036); return y==null?null:{trueY:sy(y),labY:sy(y),val:pct(y,0),color:se.color};}).filter(Boolean);
+  const band=(lo,hi,color)=>{
+    const d=hi.map((p,i)=>(i?'L':'M')+sx(p[0]).toFixed(1)+' '+sy(p[1]).toFixed(1)).join(' ')
+      +' '+[...lo].reverse().map(p=>'L'+sx(p[0]).toFixed(1)+' '+sy(p[1]).toFixed(1)).join(' ')+' Z';
+    return `<path d="${d}" fill="${color}" opacity="0.10" stroke="none"/>`;
+  };
+  if(eqPast){ s+=seg(eqPast,"#000091",1.6,false,.4); s+=seg(eqFut,"#000091",1.6,true,.4); }
+  s+=band(cMin,cMax,"#5b8def")+band(tMin,tMax,"#b34000");
+  s+=seg(past,"#000091",3,false);
+  s+=seg(cMid,"#5b8def",3,true);
+  s+=seg(tMid,"#b34000",3,true);
+  // badge de réserve sur la courbe tendancielle
+  const by=interpY(tMid,2031);
+  if(by!=null) s+=`<text class="reserve" x="${sx(2031)}" y="${sy(by)+18}">⚠ signal 2025→2026 — sous réserve de complétude</text>`;
+  // étiquettes 2036 (fourchettes)
+  const labs=[
+    {a:interpY(cMin,Y2036),b:interpY(cMax,Y2036),mid:interpY(cMid,Y2036),color:"#5b8def"},
+    {a:interpY(tMin,Y2036),b:interpY(tMax,Y2036),mid:interpY(tMid,Y2036),color:"#b34000"},
+  ].filter(l=>l.mid!=null).map(l=>({...l,trueY:sy(l.mid),labY:sy(l.mid),
+    val:Math.round(l.a*100)+"–"+Math.round(l.b*100)+" %"}));
   labs.sort((a,b)=>a.labY-b.labY);
   for(let i=1;i<labs.length;i++){ if(labs[i].labY-labs[i-1].labY<19) labs[i].labY=labs[i-1].labY+19; }
   labs.forEach(l=>{ const cx=sx(Y2036);
     s+=`<circle class="dot" cx="${cx}" cy="${l.trueY}" r="5" fill="${l.color}"/>`;
     if(Math.abs(l.labY-l.trueY)>2) s+=`<line x1="${cx+5}" y1="${l.trueY}" x2="${cx+13}" y2="${l.labY-4}" stroke="${l.color}" stroke-width="1"/>`;
-    s+=`<rect x="${cx+12}" y="${l.labY-15}" width="48" height="20" rx="4" fill="#fff" opacity="0.9"/>`;
+    s+=`<rect x="${cx+12}" y="${l.labY-15}" width="64" height="20" rx="4" fill="#fff" opacity="0.9"/>`;
     s+=`<text class="dotlab" x="${cx+17}" y="${l.labY}" fill="${l.color}">${l.val}</text>`;
   });
   s+=`</svg>`; el.innerHTML=s;
 }
 
-/* ===== SÉRIES ===== */
-function segSeries(){
-  const Hk=Math.ceil(X1-TODAY_X);
-  return selectedSegs().map(s=>{
-    const eq0=s.personnes/s.denom, past=[],future=[],ePast=[],eFuture=[];
-    for(let i=0;i<TS.PT.length;i++){ past.push([monthX(i),penPast(eq0,i)]); ePast.push([monthX(i),equipPast(eq0,i)]); }
-    for(let k=0;k<=Hk;k++){ const e=equipFut(eq0,k); future.push([TODAY_X+k,e*st.usage]); eFuture.push([TODAY_X+k,e]); }
-    return {pen:{past,future,color:s.hex}, eq:{past:ePast,future:eFuture,color:s.hex}, s};
-  });
+/* ===== BLOCS STATIQUES (mesure pure, indépendants du curseur) ===== */
+function initStatic(){
+  // entonnoir médecins
+  const M=PR.medecins, pot=M.potentiel_drees;
+  const rows=[
+    {n:"Potentiel (DREES)",s:"médecins en exercice — dénominateur inchangé",lo:pot,col:"#b9bdf0",tcol:"#666",p:"100 %",val:nf.format(pot)},
+    {n:"Équipés (≥ 1 BAL, publiée ou non)",s:"l'équipement est terminé",lo:M.equipes_toute_bal,col:"#6a6af4",p:pct(M.equipes_toute_bal/pot,0),val:nf.format(M.equipes_toute_bal)},
+    {n:"Visibles annuaire (BAL publiée)",s:nf.format(M.sans_bal_publiee)+" équipés restent invisibles",lo:M.equipes_publie,col:"#000091",p:pct(M.equipes_publie/pot,0),val:nf.format(M.equipes_publie)},
+    {n:"Émetteurs (≥ 1 message / 28 j)",s:"fenêtre 9 mars – 5 avril 2026",lo:M.emetteurs_min,hi:M.emetteurs_max,col:"#e1000f",
+     p:Math.round(M.emetteurs_min/pot*100)+"–"+Math.round(M.emetteurs_max/pot*100)+" %",val:rngN(M.emetteurs_min,M.emetteurs_max)},
+  ];
+  document.getElementById("funnel").innerHTML=rows.map(r=>{
+    const wLo=r.lo/pot*100, wHi=(r.hi||r.lo)/pot*100;
+    return `<div class="step"><div class="name"><b>${r.n}</b><span>${r.s}</span></div>
+      <div class="barwrap">${r.hi?`<div class="bar hi" style="width:${wHi}%;background:${r.col}"></div>`:""}<div class="bar" style="width:${wLo}%;background:${r.col}"></div></div>
+      <div class="pctbig"><b style="color:${r.tcol||r.col}">${r.p}</b><span>${r.val}</span></div></div>`;
+  }).join("");
+
+  // couche annuaire
+  document.getElementById("annuaire").innerHTML=`
+    <p class="accroche">« L'annuaire cache un tiers du parc ; dans ce qu'il montre, une entrée sur deux est morte. »</p>
+    <div class="duo">
+      <div class="cell"><div class="t">Parc en liste rouge (non publié)</div>
+        <div class="bignum">${pct(PG.part_liste_rouge,1)}</div>
+        <p><b>${nf.format(PG.bal_liste_rouge)} BAL</b> invisibles des correspondants — jusqu'à
+          <b>${pct(PR.kinesitherapeutes.part_liste_rouge,0)}</b> chez les kinésithérapeutes et
+          <b>${pct(PR.chirurgiens_dentistes.part_liste_rouge,0)}</b> chez les chirurgiens-dentistes :
+          la signature de <b>créations par défaut</b>, pas de choix individuels. (La liste rouge est un droit —
+          c'est son échelle et sa distribution qui interpellent.)</p></div>
+      <div class="cell"><div class="t">Adresses publiées sans signe de vie (28 j)</div>
+        <div class="bignum">${pct(PG.part_publiees_sans_vie,1)}</div>
+        <p><b>${nf.format(PG.bal_publiees_sans_signe_de_vie)} entrées d'annuaire</b> derrière lesquelles il n'y a rien :
+          ni émission ni connexion sur la fenêtre. Sur un an, <b>${pct(PG.part_parc_sans_vie_1an,1)}</b> du parc total
+          est sans signe de vie.</p></div>
+    </div>`;
+
+  // professions mesurées hors sphère 1
+  document.getElementById("autresBody").innerHTML=AUTRES.map(([nom,k])=>{
+    const p=PR[k];
+    return `<tr><td>${nom}</td><td>${nf.format(p.bal_total)}</td><td>${nf.format(p.bal_actives)}</td>
+      <td class="pencol">${pct(p.taux_usage_bal,1)}</td>
+      <td>${p.taux_usage_bal_plafond!=null?pct(p.taux_usage_bal_plafond,1):"—"}</td>
+      <td>${p.part_liste_rouge!=null?pct(p.part_liste_rouge,0):"—"}</td>
+      <td>${rngN(p.emetteurs_min,p.emetteurs_max)}</td></tr>`;
+  }).join("");
 }
 
 /* ===== RENDU ===== */
 function render(){
   const sel=selectedSegs(), selIds=sel.map(s=>s.id).join(",");
-  const ser=segSeries();
-  lineChart(document.getElementById("chart"), ser.map(x=>x.pen), st.showEquip?ser.map(x=>x.eq):null);
+  const stt=statsNow(sel), m=st.mult, isMesure=Math.abs(m-1)<1e-9;
+  drawChart();
 
-  let leg=ser.map(x=>`<span><i style="border-color:${x.s.hex}"></i>${x.s.court}</span>`).join("")
-    +`<span><i class="dash" style="border-color:#999"></i>Projection</span>`;
-  if(st.showEquip) leg+=`<span><i class="thin" style="border-color:#000091"></i>Équipement (couverture)</span>`;
+  let leg=`<span><i style="border-color:#000091"></i>Passé — activité observée, recalée sur l'émission mesurée</span>
+    <span><i class="dash" style="border-color:#5b8def"></i>Usage constant (hypothèse optimiste)</span>
+    <span><i class="dash" style="border-color:#b34000"></i>Tendanciel à flux constants <span class="badge-reserve">signal 2025→2026, sous réserve du contrôle de complétude en cours</span></span>`;
+  if(st.showEquip) leg+=`<span><i class="thin" style="border-color:#000091"></i>Équipés visibles (annuaire publié)</span>`;
   document.getElementById("legend").innerHTML=leg;
 
   // KPIs
-  const now=statsFor(sel,0), fut=statsFor(sel,10);
   const scopeLab = selIds==="med"?"Médecins (237 200)"
     : selIds==="med,r1"?"Sphère 1 entière (385 000)"
     : selIds==="med,r1,s2"?"Sphères 1+2 (1 800 000)"
     : selIds==="med,r1,s2,s3"?"Marché entier (3 500 000)"
-    : "Périmètre sélectionné ("+nf.format(now.pot)+")";
-  document.getElementById("kPen").textContent=pct(now.pen);
-  document.getElementById("kPenSub").textContent="à usage "+pct(st.usage,0)+" · "+scopeLab;
-  document.getElementById("kRatio").textContent="1 pour "+dec(now.ratio);
-  document.getElementById("kRatioSub").textContent=nf.format(Math.round(now.users))+" usagers / "+nf.format(now.pot)+" potentiels";
-  document.getElementById("kUsers").textContent=nf.format(Math.round(now.users));
-  document.getElementById("kUsersSub").textContent="sur "+nf.format(now.pot)+" potentiels";
-  document.getElementById("k2036").textContent=pct(fut.pen);
-  document.getElementById("k2036Sub").textContent="usage "+pct(st.usage,0)+" · rythme "+pct(st.rythme,1)+"/an";
+    : "Périmètre sélectionné ("+nf.format(stt.pot)+")";
+  document.getElementById("kPen").textContent=rng(stt.pmin,stt.pmax);
+  document.getElementById("kPenSub").textContent="émetteurs / potentiel DREES · "+scopeLab+(isMesure?" · mesuré (mars 2026)":" · hypothèse ×"+dec(m,1));
+  document.getElementById("kUsers").textContent=rngN(stt.umin,stt.umax);
+  document.getElementById("kUsersSub").textContent="1 pour "+dec(stt.rmin)+" à "+dec(stt.rmax)+" potentiels";
+  document.getElementById("kMarche").textContent=rng(SP.marche_entier.penetration_min,SP.marche_entier.penetration_max);
+  document.getElementById("kMarcheSub").textContent="3,5 M cibles · 1 usager pour 43 à 50";
+  document.getElementById("kTend").textContent=dec(FM.net_pct*100,1)+" %/an";
+  document.getElementById("kTendSub").textContent="5 sortants pour 3 entrants · régime permanent ≈ "+nf.format(FM.regime_permanent_bal)+" BAL émettrices";
 
   // bannière
   const b=document.getElementById("banner");
+  const multNote=isMesure?"":` <span style="opacity:.8;font-size:13.5px">(curseur ×${dec(m,1)} appliqué aux tuiles et projections — le bandeau reste la mesure.)</span>`;
   if(selIds==="med"){
-    const nonUse=Math.round((1-now.pen)*4);
-    b.innerHTML=`<span class="huge">Après 12 ans, ${nonUse} médecins sur 4 n'utilisent pas leur MSS.</span>
-      Et encore : on ignore même comment les <b>${pct(now.pen,0)}</b> qui l'utilisent s'en servent vraiment (un accès n'est pas un usage). Le <b>taux d'équipement de 82 % est trompeur</b> — avoir une boîte n'est pas s'en servir. Et si on <span class="em">élargit à d'autres segments, c'est dramatiquement pire</span> : coche-les pour voir.`;
+    b.innerHTML=`<span class="huge">Après 12 ans, 4 médecins sur 5 n'ont pas envoyé un seul message sécurisé en un mois de plein exercice.</span>
+      <b>Mesure directe :</b> messages réellement émis (data lake ANS, mars 2026) — pas des connexions, pas des équipements.
+      <b>${nf.format(PR.medecins.emetteurs_min)} à ${nf.format(PR.medecins.emetteurs_max)}</b> médecins émetteurs sur <b>237 200</b>.
+      L'équipement est à <b>98 %</b> — il ne peut mathématiquement plus rien changer.
+      Élargi au marché cible complet : <span class="em">1 usager pour 43 à 50 professionnels</span>.${multNote}`;
   } else {
-    const all=statsFor(SEG,0);
+    const all=statsNow(SEG);
     b.innerHTML=`<span class="huge">Plus on élargit, plus la pénétration s'effondre.</span>
-      Périmètre actuel (${scopeLab.toLowerCase()}) : <b>${pct(now.pen,0)}</b> — soit <b>1 usager pour ${dec(now.ratio)}</b>.
-      Sur le marché entier (3,5 M) : <span class="em">${pct(all.pen,0)}</span>, 1 pour ${dec(all.ratio)}. Tant que l'usage stagne, déployer plus de boîtes ne change quasiment rien.`;
+      Périmètre actuel (${scopeLab.toLowerCase()}) : <b>${rng(stt.pmin,stt.pmax)}</b> — soit <b>1 usager pour ${dec(stt.rmin)} à ${dec(stt.rmax)}</b>.
+      Sur le marché entier (3,5 M) : <span class="em">${rng(all.pmin,all.pmax)}</span>, 1 pour ${dec(all.rmin)} à ${dec(all.rmax)}.
+      L'équipement ne peut plus rien changer chez les médecins (98 %) — et ceux qui émettaient commencent à partir.${multNote}`;
   }
 
-  // tableau Sphère 1 (avec colonnes usage + pénétration mise en avant)
+  // tableau Sphère 1 : équipés / visibles / usage mesuré / fourchettes
+  document.getElementById("s1Note").innerHTML=isMesure?"":` <b style="color:var(--ambre)">Hypothèse ×${dec(m,1)} appliquée aux colonnes usage, émetteurs et pénétration.</b>`;
   document.getElementById("s1Body").innerHTML=(()=>{
-    let rows="";
-    S1_PROF.forEach(p=>{ const eq=p.equip/p.effectif, pen=eq*st.usage;
-      rows+=`<tr class="${p.med?'med':''}"><td>${p.nom}</td><td>${nf.format(p.effectif)}</td><td>${nf.format(p.equip)}</td>
-        <td>${pct(eq)}</td><td>${pct(st.usage,0)}</td><td>${nf.format(Math.round(p.equip*st.usage))}</td>
-        <td class="pencol">${pct(pen)}</td></tr>`; });
-    const tEff=385000, tEq=246264, eqT=tEq/tEff;
-    rows+=`<tr class="tot"><td>Total Sphère 1</td><td>${nf.format(tEff)}</td><td>${nf.format(tEq)}</td>
-      <td>${pct(eqT)}</td><td>${pct(st.usage,0)}</td><td>${nf.format(Math.round(tEq*st.usage))}</td>
-      <td class="pencol">${pct(eqT*st.usage)}</td></tr>`;
+    let rows="",tPot=0,tEq=0,tVis=0,tBal=0,tAct=0,tMin=0,tMax=0;
+    S1_KEYS.forEach(([nom,k,med])=>{
+      const p=PR[k], vis=VIS[k], u=Math.min(1,p.taux_usage_bal*m);
+      const emin=Math.min(p.potentiel_drees,p.emetteurs_min*m), emax=Math.min(p.potentiel_drees,p.emetteurs_max*m);
+      tPot+=p.potentiel_drees;tEq+=p.equipes_toute_bal;tVis+=vis;tBal+=p.bal_total;tAct+=p.bal_actives;tMin+=emin;tMax+=emax;
+      rows+=`<tr class="${med?'med':''}"><td>${nom}</td><td>${nf.format(p.potentiel_drees)}</td>
+        <td>${nf.format(p.equipes_toute_bal)} <span class="dim">(${pct(p.equipes_toute_bal/p.potentiel_drees,1)})</span></td>
+        <td>${nf.format(vis)} <span class="dim">(${pct(vis/p.potentiel_drees,1)})</span></td>
+        <td>${pct(u,1)}</td><td>${rngN(emin,emax)}</td>
+        <td class="pencol">${rng(emin/p.potentiel_drees,emax/p.potentiel_drees)}</td></tr>`;
+    });
+    tPot=SP.sphere1.potentiel; // potentiel officiel sphère 1 (les DREES individuels somment à 385 200)
+    rows+=`<tr class="tot"><td>Total Sphère 1</td><td>${nf.format(tPot)}</td>
+      <td>${nf.format(tEq)} <span class="dim">(${pct(tEq/tPot,1)})</span></td>
+      <td>${nf.format(tVis)} <span class="dim">(${pct(tVis/tPot,1)})</span></td>
+      <td>${pct(Math.min(1,tAct/tBal*m),1)}</td><td>${rngN(tMin,tMax)}</td>
+      <td class="pencol">${rng(tMin/tPot,tMax/tPot)}</td></tr>`;
     return rows;
   })();
 
-  // effet d'élargissement (4 paliers cumulés)
-  document.getElementById("uEcho").textContent=Math.round(st.usage*100);
+  // effet d'élargissement (4 paliers cumulés, fourchettes)
+  document.getElementById("uEcho").textContent=dec(m,1);
   const levels=[
     {ids:["med"],name:"Médecins seuls",sub:"237 200 — les mieux équipés",col:"var(--med)"},
     {ids:["med","r1"],name:"+ Reste Sphère 1",sub:"385 000 — pharma, dentistes, sages-femmes",col:"var(--r1)"},
     {ids:["med","r1","s2"],name:"+ Sphère 2 (autres PS)",sub:"1 800 000 — auxiliaires médicaux",col:"var(--s2)"},
     {ids:["med","r1","s2","s3"],name:"+ Sphère 3 (médico-social)",sub:"3 500 000 — marché entier",col:"var(--s3)"},
   ];
-  const maxPen=statsFor([SEG[0]],0).pen;
+  const scale=Math.max(statsNow([SEG[0]]).pmax,0.001);
   document.getElementById("steps").innerHTML=levels.map(lv=>{
-    const segs=SEG.filter(s=>lv.ids.includes(s.id)), stt=statsFor(segs,0);
-    const w=Math.min(100, stt.pen/Math.max(maxPen,0.001)*100);
+    const segs=SEG.filter(s=>lv.ids.includes(s.id)), s2=statsNow(segs);
+    const wLo=Math.min(100,s2.pmin/scale*100), wHi=Math.min(100,s2.pmax/scale*100);
     const active=lv.ids.join(",")===selIds;
     return `<div class="step${active?' active':''}">
       <div class="name"><b>${lv.name}</b><span>${lv.sub}</span></div>
-      <div class="barwrap"><div class="bar" style="width:${w}%;background:${lv.col}"></div></div>
-      <div class="pctbig"><b style="color:${lv.col}">${pct(stt.pen)}</b><span>1 pour ${dec(stt.ratio)}</span></div>
+      <div class="barwrap"><div class="bar hi" style="width:${wHi}%;background:${lv.col}"></div><div class="bar" style="width:${wLo}%;background:${lv.col}"></div></div>
+      <div class="pctbig"><b style="color:${lv.col}">${rng(s2.pmin,s2.pmax)}</b><span>1 pour ${dec(s2.rmin)} à ${dec(s2.rmax)}</span></div>
     </div>`;
   }).join("");
 
@@ -445,34 +700,36 @@ function render(){
 
 /* ===== ROI ===== */
 function renderRoi(){
-  const parc=st.roiParc, u=st.usage, total=st.roiTotal, unit=total/parc;
+  const parc=st.roiParc, total=st.roiTotal, unit=total/parc;
+  const u=Math.min(1,PG.taux_bal_actives*st.mult);
   const actives=parc*u, dormantes=parc*(1-u);
   const costActive = actives>0 ? total/actives : 0;
   const ratioPerM = total>0 ? actives/(total/1e6) : 0;
-  document.getElementById("roiUEcho").textContent=Math.round(u*100);
+  document.getElementById("roiUEcho").textContent=pct(u,1);
   document.getElementById("roiActives").textContent=nf.format(Math.round(actives));
-  document.getElementById("roiActivesSub").textContent=`${nf.format(parc)} × ${pct(u,0)}`;
+  document.getElementById("roiActivesSub").textContent=`${nf.format(parc)} × ${pct(u,1)}`;
   document.getElementById("roiCostActive").textContent= actives>0 ? eur(costActive)+" /BAL" : "—";
-  document.getElementById("roiCostActiveSub").textContent= u>0 ? `coût du parc ÷ ${pct(u,0)} → ×${dec(1/u)}` : "usage nul";
+  document.getElementById("roiCostActiveSub").textContent= u>0 ? `coût du parc ÷ ${pct(u,1)} → ×${dec(1/u)}` : "usage nul";
   document.getElementById("roiCostParc").textContent=eur(unit)+" /BAL";
   document.getElementById("roiRatio").textContent= total>0 ? nf.format(Math.round(ratioPerM))+" /M€" : "—";
   // répartition active / dormante
   const cA=total*u, cD=total*(1-u);
   document.getElementById("roiSplit").innerHTML=`
     <div class="roi-split">
-      <div class="seg-a" style="flex:${Math.max(u,0.001)}"><b>Actives · ${pct(u,0)}</b>${nf.format(Math.round(actives))} BAL · ${eur(cA)}</div>
-      <div class="seg-d" style="flex:${Math.max(1-u,0.001)}"><b>Dormantes · ${pct(1-u,0)}</b>${nf.format(Math.round(dormantes))} BAL · ${eur(cD)}</div>
+      <div class="seg-a" style="flex:${Math.max(u,0.001)}"><b>Actives · ${pct(u,1)}</b>${nf.format(Math.round(actives))} BAL · ${eur(cA)}</div>
+      <div class="seg-d" style="flex:${Math.max(1-u,0.001)}"><b>Dormantes · ${pct(1-u,1)}</b>${nf.format(Math.round(dormantes))} BAL · ${eur(cD)}</div>
     </div>
     <div class="roi-splitlab"><span>↑ portent la valeur</span><span>payées sans usage ↑</span></div>`;
-  // sensibilité
-  document.getElementById("roiSensi").innerHTML=[0.20,0.30,0.40,0.60,0.80,1.00].map(uu=>{
-    const a=parc*uu, ca=total/a, cur=Math.round(uu*100)===Math.round(u*100)?" class='cur'":"";
-    return `<tr${cur}><td>${pct(uu,0)}</td><td>${nf.format(Math.round(a))}</td><td class="pencol">${eur(ca)} /BAL</td><td>${nf.format(Math.round(parc*(1-uu)))}</td><td>${eur(total*(1-uu))}</td></tr>`;
+  // sensibilité (première ligne : taux mesuré)
+  const rows=[[PG.taux_bal_actives," (mesuré)"],[0.20,""],[0.30,""],[0.40,""],[0.60,""],[0.80,""],[1.00,""]];
+  document.getElementById("roiSensi").innerHTML=rows.map(([uu,lab])=>{
+    const a=parc*uu, ca=total/a, cur=Math.abs(uu-u)<0.005?" class='cur'":"";
+    return `<tr${cur}><td>${pct(uu,1)}${lab}</td><td>${nf.format(Math.round(a))}</td><td class="pencol">${eur(ca)} /BAL</td><td>${nf.format(Math.round(parc*(1-uu)))}</td><td>${eur(total*(1-uu))}</td></tr>`;
   }).join("");
   // bannière ROI
   document.getElementById("bannerRoi").innerHTML=`<span class="huge">${eur(total)} investis pour ${nf.format(Math.round(actives))} BAL réellement actives.</span>
-    Soit <b>${eur(costActive)} par BAL active</b>, contre ${eur(unit)} de coût affiché par BAL du parc. À ${pct(u,0)} d'usage,
-    <span class="em">${pct(1-u,0)} du budget (${eur(cD)}) finance des boîtes dormantes</span>. Monte l'usage pour améliorer le rendement.`;
+    Soit <b>${eur(costActive)} par BAL active</b>, contre ${eur(unit)} de coût affiché par BAL du parc. À ${pct(u,1)} d'usage mesuré,
+    <span class="em">${pct(1-u,1)} du budget (${eur(cD)}) finance des boîtes dormantes</span>. Monte l'usage pour améliorer le rendement.`;
 }
 
 function setView(v){
@@ -484,7 +741,7 @@ function setView(v){
 }
 
 /* ===== INTERACTIONS ===== */
-document.getElementById("usage").addEventListener("input",e=>{st.usage=+e.target.value/100;document.getElementById("usageOut").textContent=e.target.value+" %";render();});
+document.getElementById("mult").addEventListener("input",e=>{st.mult=+e.target.value;document.getElementById("multOut").textContent="×"+dec(st.mult,1);render();});
 document.getElementById("rythme").addEventListener("input",e=>{st.rythme=+e.target.value/100;document.getElementById("rythmeOut").textContent=dec(+e.target.value)+" %";render();});
 ["r1","s2","s3","showEquip"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{st[id]=e.target.checked;render();}));
 
@@ -497,6 +754,7 @@ roiUnitEl.addEventListener("input",e=>{const unit=Math.max(0,+e.target.value||0)
 roiParcEl.addEventListener("change",e=>{const unit=Math.round(st.roiTotal/st.roiParc);st.roiParc=+e.target.value;st.roiTotal=unit*st.roiParc;roiTotalEl.value=st.roiTotal;roiUnitEl.value=unit;renderRoi();});
 roiUnitEl.value=Math.round(st.roiTotal/st.roiParc);
 
+initStatic();
 render();
 </script>
 </body>

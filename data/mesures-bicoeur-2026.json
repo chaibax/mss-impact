@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "source": "Extractions BICOEUR (data lake ANS), 7 et 15 juillet 2026",
+    "fenetre_usage": "2026-03-09 au 2026-04-05 (28 jours, hors vacances scolaires)",
+    "definition_usage": "≥ 1 message émis sur la fenêtre (signal plancher, non automatisable par les LPS)",
+    "definition_plafond": "émission OU connexion depuis le 09/03 (inclut le polling logiciel)",
+    "fenetre_flux": "semaines ISO 11–14 de 2025 vs 2026",
+    "flux_statut": "SOUS RÉSERVE — contrôle de complétude des remontées 2026 en cours ; artefact migration d'adresse écarté ; artefacts bascule ORG/APP et trou d'ingestion en cours de test"
+  },
+  "parc_global": {
+    "bal_per_total": 790027, "bal_actives_28j": 88249, "taux_bal_actives": 0.112,
+    "plafond_signal_de_vie_fenetre": 0.301,
+    "bal_publiees": 488995, "bal_liste_rouge": 301032, "part_liste_rouge": 0.381,
+    "bal_publiees_sans_signe_de_vie": 251063, "part_publiees_sans_vie": 0.513,
+    "bal_sans_signe_de_vie_1an": 439270, "part_parc_sans_vie_1an": 0.556,
+    "praticiens_total_equipes": 613055,
+    "praticiens_sans_bal_publiee": 207643,
+    "praticiens_emetteurs_min": 69915, "praticiens_emetteurs_max": 80785
+  },
+  "professions": {
+    "medecins": {
+      "potentiel_drees": 237200, "equipes_toute_bal": 233293, "equipes_publie": 199757,
+      "bal_total": 380336, "bal_actives": 56537, "taux_usage_bal": 0.149,
+      "taux_usage_bal_plafond": 0.342, "part_liste_rouge": 0.284,
+      "sans_bal_publiee": 33536,
+      "emetteurs_min": 40551, "emetteurs_max": 49581,
+      "penetration_min": 0.171, "penetration_max": 0.209
+    },
+    "pharmaciens": {
+      "potentiel_drees": 74600, "equipes_toute_bal": 37592,
+      "bal_total": 42697, "bal_actives": 4048, "taux_usage_bal": 0.095,
+      "taux_usage_bal_plafond": 0.330, "part_liste_rouge": 0.362,
+      "emetteurs_min": 3745, "emetteurs_max": 4017,
+      "penetration_min": 0.050, "penetration_max": 0.054
+    },
+    "chirurgiens_dentistes": {
+      "potentiel_drees": 47600, "equipes_toute_bal": 31344,
+      "bal_total": 34734, "bal_actives": 1010, "taux_usage_bal": 0.029,
+      "taux_usage_bal_plafond": 0.230, "part_liste_rouge": 0.617,
+      "emetteurs_min": 878, "emetteurs_max": 985,
+      "penetration_min": 0.018, "penetration_max": 0.021
+    },
+    "sages_femmes": {
+      "potentiel_drees": 25800, "equipes_toute_bal": 17980,
+      "bal_total": 21616, "bal_actives": 3570, "taux_usage_bal": 0.165,
+      "taux_usage_bal_plafond": 0.461, "part_liste_rouge": 0.132,
+      "emetteurs_min": 3334, "emetteurs_max": 3443,
+      "penetration_min": 0.129, "penetration_max": 0.133
+    },
+    "infirmiers":   { "bal_total": 149869, "bal_actives": 7670,  "taux_usage_bal": 0.051, "taux_usage_bal_plafond": 0.205, "part_liste_rouge": 0.516, "emetteurs_min": 7032, "emetteurs_max": 7599 },
+    "kinesitherapeutes": { "bal_total": 70096, "bal_actives": 2405, "taux_usage_bal": 0.034, "taux_usage_bal_plafond": 0.209, "part_liste_rouge": 0.662, "emetteurs_min": 2232, "emetteurs_max": 2390 },
+    "orthophonistes": { "bal_total": 28090, "bal_actives": 7087, "taux_usage_bal": 0.252, "taux_usage_bal_plafond": 0.457, "part_liste_rouge": 0.376, "emetteurs_min": 6738, "emetteurs_max": 7018 },
+    "orthoptistes":  { "bal_total": 3791,  "bal_actives": 1095, "taux_usage_bal": 0.289, "emetteurs_min": 998, "emetteurs_max": 1066 }
+  },
+  "spheres": {
+    "sphere1": { "potentiel": 385000, "emetteurs_min": 48508, "emetteurs_max": 58026, "penetration_min": 0.126, "penetration_max": 0.151 },
+    "sphere1_plus_2": { "potentiel": 1800000, "penetration_min": 0.039, "penetration_max": 0.045, "lecture": "1 professionnel de santé sur 22 à 26" },
+    "marche_entier": { "potentiel": 3500000, "emetteurs_min": 69915, "emetteurs_max": 80785, "penetration_min": 0.020, "penetration_max": 0.023, "lecture": "1 usager pour 43 à 50 professionnels cibles" }
+  },
+  "flux_medecins_2025_2026": {
+    "emetteurs_2025": 71999, "retenus": 33949, "silencieux": 35287, "supprimes": 2763,
+    "emetteurs_2026": 56537, "entrants": 22588, "sortants": 38050,
+    "net_pct": -0.215, "ratio_sortants_entrants": 1.68,
+    "lecture_ratio": "cinq médecins cessent d'émettre pour trois qui s'y mettent",
+    "regime_permanent_bal": 42700, "penetration_tendancielle_max": 0.18
+  },
+  "flux_global_2025_2026": { "emetteurs_per_2025": 99615, "emetteurs_2026": 88249, "net_pct": -0.114, "regime_permanent": 78000 }
+}
