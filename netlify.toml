@@ -1,0 +1,5 @@
+# Site statique autonome (un seul index.html, aucune dépendance à compiler).
+# Netlify publie la racine du dépôt telle quelle.
+[build]
+  publish = "."
+  command = ""
